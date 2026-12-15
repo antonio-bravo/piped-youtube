@@ -27,6 +27,14 @@ import blake3
 # ffmpeg both play the direct googlevideo ranges more reliably than these.
 _SKIP_PROTOCOLS = ("m3u8", "m3u8_native", "http_dash_segments", "dash")
 
+_DEFAULT_AVATAR = (
+    "data:image/svg+xml,"
+    "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E"
+    "%3Ccircle cx='20' cy='20' r='20' fill='%23444'/%3E"
+    "%3Ccircle cx='20' cy='15' r='6' fill='%23999'/%3E"
+    "%3Cpath d='M8 35c2-7 8-10 12-10s10 3 12 10' fill='%23999'/%3E"
+    "%3C/svg%3E"
+)
 
 def _compute_qhash(query: str, path: str, secret: bytes) -> str:
     """piped-proxy ``qhash`` signature (BLAKE3, first 8 hex chars).
@@ -319,7 +327,7 @@ def map_streams_response(
         "uploaded": _uploaded_ms(info),
         "uploader": info.get("uploader") or info.get("channel") or "",
         "uploaderUrl": info.get("uploader_url") or info.get("channel_url") or "",
-        "uploaderAvatar": "",
+        "uploaderAvatar": _DEFAULT_AVATAR,
         "uploaderVerified": False,
         "uploaderSubscriberCount": int(info.get("channel_follower_count") or 0),
         "category": (info.get("categories") or [""])[0] or "",
@@ -406,7 +414,7 @@ def map_playlist_response(
                 "thumbnail": _proxy_stream_url(thumb, proxy_url, secret) if thumb else "",
                 "uploaderName": entry.get("uploader") or entry.get("channel") or "",
                 "uploaderUrl": entry.get("uploader_url") or entry.get("channel_url") or "",
-                "uploaderAvatar": "",
+                "uploaderAvatar": _DEFAULT_AVATAR,
                 "uploadedDate": None,
                 "shortDescription": None,
                 "duration": int(entry.get("duration") or 0),
@@ -434,7 +442,7 @@ def map_playlist_response(
         "uploader": info.get("uploader") or info.get("channel") or "",
         "uploaderType": "",
         "uploaderUrl": info.get("uploader_url") or info.get("channel_url") or "",
-        "uploaderAvatar": "",
+        "uploaderAvatar": _DEFAULT_AVATAR,
         "videos": len(related),
         "relatedStreams": related,
     }
