@@ -173,7 +173,10 @@ def _uploaded_ms(info: dict[str, Any]) -> int:
     return 0
 
 
-def _map_chapters(info: dict[str, Any]) -> list[dict[str, Any]]:
+def _map_chapters(
+    info: dict[str, Any], proxy_url: str = "", secret: bytes = b""
+) -> list[dict[str, Any]]:
+    fallback_thumb = _proxy_stream_url(_largest_thumbnail(info), proxy_url, secret)
     out: list[dict[str, Any]] = []
     for ch in info.get("chapters") or []:
         if not ch:
@@ -181,12 +184,11 @@ def _map_chapters(info: dict[str, Any]) -> list[dict[str, Any]]:
         out.append(
             {
                 "title": ch.get("title", "") or "",
-                "image": "",
+                "image": fallback_thumb,
                 "start": int(ch.get("start_time") or 0),
             }
         )
     return out
-
 
 def _hls_master_url(info: dict[str, Any]) -> str | None:
     """Best-effort HLS master playlist URL for livestreams.
@@ -346,7 +348,7 @@ def map_streams_response(
         "audioStreams": audios,
         "relatedStreams": [],
         "subtitles": [],
-        "chapters": _map_chapters(info),
+        "chapters": _map_chapters(info, proxy_url, secret),
         "previewFrames": [],
     }
     if dropped:
