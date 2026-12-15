@@ -78,7 +78,8 @@ def _proxy_stream_url(url: str, proxy_url: str, secret: bytes = b"") -> str:
     if secret:
         query = f"{query}&qhash={_compute_qhash(query, src.path, secret)}"
     proxy = urlsplit(proxy_url)
-    return urlunsplit((proxy.scheme, proxy.netloc, src.path, query, ""))
+    base_path = proxy.path.rstrip("/")
+    return urlunsplit((proxy.scheme, proxy.netloc, f"{base_path}{src.path}", query, ""))
 
 
 def _is_skippable(fmt: dict[str, Any]) -> bool:
