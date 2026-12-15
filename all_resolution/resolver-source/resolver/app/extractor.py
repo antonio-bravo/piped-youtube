@@ -14,7 +14,7 @@ from urllib.parse import quote
 from yt_dlp import YoutubeDL
 
 from .config import Config
-from .mapping import _is_skippable, map_search_response, map_streams_response
+from .mapping import _is_skippable, map_search_response, map_playlist_response, map_streams_response
 from .ranges import attach_segment_ranges
 
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -106,3 +106,15 @@ def extract_search(config: Config, query: str) -> dict[str, Any]:
             f"ytsearch{config.search_limit}:{query}", download=False
         )
     return map_search_response(info)
+
+def extract_playlist(config: Config, playlist_id: str) -> dict[str, Any]:
+    """Extract a flat playlist and map it to the Piped ``/playlists`` schema."""
+    opts = {**_base_opts(config), "extract_flat": True, "noplaylist": False}
+    with YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(
+            f"https://www.youtube.com/playlist?list={playlist_id}",
+            download=False,
+        )
+    return map_playlist_response(
+        info, proxy_url=config.proxy_url, secret=config.proxy_hash_secret
+    )

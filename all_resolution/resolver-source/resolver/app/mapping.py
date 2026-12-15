@@ -380,3 +380,58 @@ def map_search_response(info: dict[str, Any]) -> dict[str, Any]:
             }
         )
     return {"items": items, "nextpage": None, "suggestion": None, "corrected": False}
+
+def map_playlist_response(
+    info: dict[str, Any], proxy_url: str = "", secret: bytes = b""
+) -> dict[str, Any]:
+    """Map a yt-dlp flat playlist result to a Piped ``/playlists`` response."""
+    related: list[dict[str, Any]] = []
+    for entry in info.get("entries", []) or []:
+        if not entry or not entry.get("id"):
+            continue
+        thumbnails = entry.get("thumbnails") or []
+        thumb = (
+            thumbnails[-1].get("url", "")
+            if thumbnails
+            else (entry.get("thumbnail") or "")
+        )
+        related.append(
+            {
+                "type": "stream",
+                "url": f"/watch?v={entry['id']}",
+                "title": entry.get("title", "") or "",
+                "thumbnail": _proxy_stream_url(thumb, proxy_url, secret) if thumb else "",
+                "uploaderName": entry.get("uploader") or entry.get("channel") or "",
+                "uploaderUrl": entry.get("uploader_url") or entry.get("channel_url") or "",
+                "uploaderAvatar": "",
+                "uploadedDate": None,
+                "shortDescription": None,
+                "duration": int(entry.get("duration") or 0),
+                "views": int(entry.get("view_count") or -1),
+                "uploaded": -1,
+                "uploaderVerified": False,
+                "isShort": False,
+            }
+        )
+
+    pl_thumbs = info.get("thumbnails") or []
+    pl_thumb = (
+        pl_thumbs[-1].get("url", "")
+        if pl_thumbs
+        else (related[0]["thumbnail"] if related else "")
+    )
+    return {
+        "name": info.get("title", "") or "",
+        "thumbnailUrl": _proxy_stream_url(pl_thumb, proxy_url, secret)
+        if pl_thumb and not pl_thumb.startswith(proxy_url or "___")
+        else pl_thumb,
+        "description": info.get("description", "") or "",
+        "bannerUrl": None,
+        "nextpage": None,
+        "uploader": info.get("uploader") or info.get("channel") or "",
+        "uploaderType": "",
+        "uploaderUrl": info.get("uploader_url") or info.get("channel_url") or "",
+        "uploaderAvatar": "",
+        "videos": len(related),
+        "relatedStreams": related,
+    }

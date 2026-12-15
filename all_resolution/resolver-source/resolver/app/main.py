@@ -17,6 +17,7 @@ from .extractor import (
     extract_search,
     extract_streams,
     is_valid_video_id,
+    extract_playlist,
 )
 from .relay import RelayError, fetch_and_rewrite
 
@@ -96,3 +97,7 @@ async def relay(request: Request, url: str = Query(min_length=1)) -> Response:
     except RelayError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return Response(content=body, media_type=content_type, status_code=status)
+
+@app.get("/playlists/{playlist_id}")
+async def get_playlist(playlist_id: str):
+    return await asyncio.to_thread(extract_playlist, config, playlist_id)
