@@ -29,17 +29,20 @@ def is_valid_video_id(video_id: str) -> bool:
 
 
 def _base_opts(config: Config) -> dict[str, Any]:
-    extractor_args: dict[str, Any] = {
-        # bgutil HTTP POT provider — the plugin reads this and fetches
-        # po_tokens automatically.
-        "youtubepot-bgutilhttp": {"base_url": [config.bgutil_base_url]},
-    }
+    youtube_args: dict[str, Any] = {"lang": ["es"]}
     # Only pin innertube clients when explicitly configured. Left unset (the
     # default), yt-dlp picks the client set that still returns direct stream
     # URLs. Forcing web/web_safari yields SABR-only formats with no URLs
     # (yt-dlp#12482) — i.e. nothing playable.
     if config.player_clients:
-        extractor_args["youtube"] = {"player_client": list(config.player_clients)}
+        youtube_args["player_client"] = list(config.player_clients)
+
+    extractor_args: dict[str, Any] = {
+        # bgutil HTTP POT provider — the plugin reads this and fetches
+        # po_tokens automatically.
+        "youtubepot-bgutilhttp": {"base_url": [config.bgutil_base_url]},
+        "youtube": youtube_args,
+    }
 
     opts: dict[str, Any] = {
         "quiet": True,

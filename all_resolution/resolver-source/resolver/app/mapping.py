@@ -123,6 +123,25 @@ def _track_type(fmt: dict[str, Any]) -> str | None:
         return "ORIGINAL"
     return None
 
+def _audio_track_id(fmt: dict[str, Any], track_type: str | None) -> str | None:
+    lang = fmt.get("language")
+    if not lang:
+        return None
+    suffix = (track_type or "default").lower()
+    return f"{lang}.{suffix}"
+
+
+def _audio_track_name(fmt: dict[str, Any], track_type: str | None) -> str | None:
+    lang = fmt.get("language")
+    if not lang:
+        return None
+    if track_type == "ORIGINAL":
+        return f"{lang} (original)"
+    if track_type == "DUBBED":
+        return f"{lang} (dubbed)"
+    if track_type == "DESCRIPTIVE":
+        return f"{lang} (descriptive)"
+    return lang
 
 def _bitrate_bps(fmt: dict[str, Any], *keys: str) -> int:
     for key in keys:
@@ -233,6 +252,7 @@ def map_audio_stream(
 ) -> dict[str, Any]:
     ext = fmt.get("ext", "") or ""
     abr = int(float(fmt.get("abr") or 0))
+    track_type = _track_type(fmt)
     return {
         "url": _proxy_stream_url(fmt["url"], proxy_url, secret),
         "mimeType": f"audio/{'mp4' if ext in ('m4a', 'mp4') else 'webm'}",
@@ -242,7 +262,9 @@ def map_audio_stream(
         "bitrate": _bitrate_bps(fmt, "abr", "tbr"),
         "videoOnly": False,
         "itag": _itag(fmt.get("format_id", "")),
-        "audioTrackType": _track_type(fmt),
+        "audioTrackId": _audio_track_id(fmt, track_type),
+        "audioTrackName": _audio_track_name(fmt, track_type),
+        "audioTrackType": track_type,
         "audioTrackLocale": fmt.get("language"),
         "contentLength": _content_length(fmt),
         **_segment_ranges(fmt),
