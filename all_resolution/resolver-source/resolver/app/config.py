@@ -48,6 +48,7 @@ class Config:
     cache_ttl: int
     cache_maxsize: int
     search_limit: int
+    playlist_page_size: int
     # Optional shared-secret gate. When set, every endpoint except
     # /healthcheck requires the `X-API-Key` header to match.
     api_key: str | None
@@ -78,6 +79,7 @@ class Config:
             cache_ttl=int(os.getenv("CACHE_TTL", "3600")),
             cache_maxsize=int(os.getenv("CACHE_MAXSIZE", "512")),
             search_limit=int(os.getenv("SEARCH_LIMIT", "20")),
+            playlist_page_size=max(1, int(os.getenv("PLAYLIST_PAGE_SIZE", "50"))),
             api_key=os.getenv("API_KEY") or None,
             allowed_origins=_split_csv(os.getenv("ALLOWED_ORIGINS", "*")) or ("*",),
         )

@@ -393,7 +393,10 @@ def map_search_response(info: dict[str, Any]) -> dict[str, Any]:
     return {"items": items, "nextpage": None, "suggestion": None, "corrected": False}
 
 def map_playlist_response(
-    info: dict[str, Any], proxy_url: str = "", secret: bytes = b""
+    info: dict[str, Any],
+    proxy_url: str = "",
+    secret: bytes = b"",
+    nextpage: str | None = None,
 ) -> dict[str, Any]:
     """Map a yt-dlp flat playlist result to a Piped ``/playlists`` response."""
     related: list[dict[str, Any]] = []
@@ -431,6 +434,7 @@ def map_playlist_response(
         if pl_thumbs
         else (related[0]["thumbnail"] if related else "")
     )
+    total_videos = info.get("playlist_count")
     return {
         "name": info.get("title", "") or "",
         "thumbnailUrl": _proxy_stream_url(pl_thumb, proxy_url, secret)
@@ -438,11 +442,11 @@ def map_playlist_response(
         else pl_thumb,
         "description": info.get("description", "") or "",
         "bannerUrl": None,
-        "nextpage": None,
+        "nextpage": nextpage,
         "uploader": info.get("uploader") or info.get("channel") or "",
         "uploaderType": "",
         "uploaderUrl": info.get("uploader_url") or info.get("channel_url") or "",
         "uploaderAvatar": _DEFAULT_AVATAR,
-        "videos": len(related),
+        "videos": int(total_videos) if total_videos else len(related),
         "relatedStreams": related,
     }

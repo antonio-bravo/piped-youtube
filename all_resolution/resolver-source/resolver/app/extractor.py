@@ -7,6 +7,7 @@ these in a worker thread — `YoutubeDL` is synchronous and blocking.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 from urllib.parse import quote
@@ -107,14 +108,34 @@ def extract_search(config: Config, query: str) -> dict[str, Any]:
         )
     return map_search_response(info)
 
-def extract_playlist(config: Config, playlist_id: str) -> dict[str, Any]:
-    """Extract a flat playlist and map it to the Piped ``/playlists`` schema."""
-    opts = {**_base_opts(config), "extract_flat": True, "noplaylist": False}
+def extract_playlist(
+    config: Config, playlist_id: str, offset: int = 0
+) -> dict[str, Any]:
+    """Extract one page of a flat playlist and map it to the Piped schema."""
+    page_size = config.playlist_page_size
+    opts = {
+        **_base_opts(config),
+        "extract_flat": True,
+        "noplaylist": False,
+        "playliststart": offset + 1,
+        # Fetch one extra entry as a lookahead to know if more pages exist.
+        "playlistend": offset + page_size + 1,
+    }
     with YoutubeDL(opts) as ydl:
         info = ydl.extract_info(
             f"https://www.youtube.com/playlist?list={playlist_id}",
             download=False,
         )
+    if not info:
+        raise ExtractionError("playlist extraction returned empty result")
+
+    entries = list(info.get("entries") or [])
+    has_more = len(entries) > page_size
+    page_info = {**info, "entries": entries[:page_size]}
+    nextpage = json.dumps({"offset": offset + page_size}) if has_more else None
     return map_playlist_response(
-        info, proxy_url=config.proxy_url, secret=config.proxy_hash_secret
+        page_info,
+        proxy_url=config.proxy_url,
+        secret=config.proxy_hash_secret,
+        nextpage=nextpage,
     )

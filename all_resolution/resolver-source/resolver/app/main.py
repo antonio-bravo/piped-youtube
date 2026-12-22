@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import time
 
 from cachetools import TTLCache
@@ -37,6 +39,10 @@ app.add_middleware(
 _streams_cache: TTLCache[str, dict] = TTLCache(
     maxsize=config.cache_maxsize, ttl=config.cache_ttl
 )
+_playlists_cache: TTLCache[tuple[str, int], dict] = TTLCache(
+    maxsize=config.cache_maxsize, ttl=config.cache_ttl
+)
+_PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{2,128}$")
 
 
 async def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -98,6 +104,41 @@ async def relay(request: Request, url: str = Query(min_length=1)) -> Response:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return Response(content=body, media_type=content_type, status_code=status)
 
-@app.get("/playlists/{playlist_id}")
-async def get_playlist(playlist_id: str):
-    return await asyncio.to_thread(extract_playlist, config, playlist_id)
+async def _fetch_playlist_page(playlist_id: str, offset: int) -> dict:
+    if not _PLAYLIST_ID_RE.match(playlist_id):
+        raise HTTPException(status_code=422, detail="invalid YouTube playlist id")
+    cache_key = (playlist_id, offset)
+    cached = _playlists_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        data = await asyncio.to_thread(extract_playlist, config, playlist_id, offset)
+    except ExtractionError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — surface extractor faults as 502
+        raise HTTPException(status_code=502, detail=f"playlist failed: {exc}") from exc
+    _playlists_cache[cache_key] = data
+    return data
+
+
+@app.get("/playlists/{playlist_id}", dependencies=[Depends(require_api_key)])
+async def get_playlist(playlist_id: str) -> dict:
+    return await _fetch_playlist_page(playlist_id, offset=0)
+
+
+@app.get("/nextpage/playlists/{playlist_id}", dependencies=[Depends(require_api_key)])
+async def get_playlist_nextpage(
+    playlist_id: str, nextpage: str = Query(min_length=1)
+) -> dict:
+    try:
+        payload = json.loads(nextpage)
+        offset = payload["offset"]
+        if not isinstance(offset, int) or offset < 0:
+            raise ValueError("invalid offset")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="invalid nextpage token") from exc
+    data = await _fetch_playlist_page(playlist_id, offset=offset)
+    return {
+        "relatedStreams": data["relatedStreams"],
+        "nextpage": data["nextpage"],
+    }
