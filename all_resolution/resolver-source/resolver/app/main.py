@@ -10,7 +10,7 @@ import time
 from cachetools import TTLCache
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from . import __version__
 from .config import Config
@@ -33,6 +33,16 @@ app.add_middleware(
     allow_methods=["GET", "HEAD"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    """Emit Piped-compatible ``error`` and ``message`` fields on errors."""
+    msg = str(exc.detail)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": msg, "message": msg, "detail": exc.detail},
+    )
 
 # Per-process result cache. Keyed by video id; entries expire before the
 # googlevideo URLs they contain do (see Config.cache_ttl).
